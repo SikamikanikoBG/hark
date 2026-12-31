@@ -1,0 +1,2 @@
+<!-- Plain http is needed for a server at home; Sync.allowed() keeps it to private addresses. -->
+<network-security-config><base-config cleartextTrafficPermitted="true" /></network-security-config>

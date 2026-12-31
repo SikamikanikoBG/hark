@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application><receiver android:name=".DebugReceiver" android:exported="true"><intent-filter><action android:name="hark.SEED" /><action android:name="hark.FEED" /></intent-filter></receiver></application>
+</manifest>
