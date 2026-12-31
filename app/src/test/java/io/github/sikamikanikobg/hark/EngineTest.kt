@@ -21,7 +21,8 @@ class EngineTest {
     private val model = SoundModel { w ->
         runs++
         fun power(f: Double): Double { var a = 0.0; var b = 0.0; for (i in w.indices) { a += w[i] * sin(2 * PI * f * i / RATE); b += w[i] * sin(2 * PI * f * i / RATE + PI / 2) }; return a * a + b * b }
-        val low = power(100.0); val high = power(1500.0)
+        val low = power(100.0); val high = power(1500.0); val words = power(700.0)
+        if (words > low && words > high && words > 100) return@SoundModel Scores(0f, 0f, 0f, 0f, 0.9f)
         if (low > high && low > 100) Scores(0.9f, 0f, 0f, 0f) else Scores(0f, 0f, 0f, 0f)
     }
     private val engine = NightEngine(model) { k, at, d, db, _, pcm -> found.add(Found(k, at, d, db, pcm.size)) }
@@ -64,6 +65,30 @@ class EngineTest {
         assertEquals(20.5, t.longestPauseMs / 1000.0, 1.5) // 18 s and the quiet end of the last breath
         val p = found.single { it.kind == MomentKind.PAUSE }
         assertTrue(p.pcm > 30 * RATE)
+    }
+
+    private fun talk(seconds: Double) = play(seconds, 50f, 700.0)
+    private fun talkFound() = found.filter { it.kind == MomentKind.TALK }
+
+    @Test fun `words in the night are kept, close ones as one episode`() {
+        play(1200.0); talk(3.0); play(5.0); talk(2.0); play(600.0); talk(4.0); play(600.0); engine.finish()
+        val t = engine.totals()
+        assertEquals(2, t.talks); assertEquals(0, t.snoreMs)
+        assertEquals(9.0, t.talkMs / 1000.0, 2.5)
+        assertEquals(listOf(10.0, 4.0), talkFound().map { Math.round(it.dur / 1000.0).toDouble() }.map { if (it in 9.0..11.0) 10.0 else if (it in 3.0..5.0) 4.0 else it })
+        assertTrue(talkFound().all { it.pcm > 7 * RATE })
+    }
+
+    @Test fun `talk before sleep, on getting up, and a television are not sleep talking`() {
+        play(300.0); talk(4.0); play(1200.0); repeat(20) { talk(8.0); play(3.0) }; play(600.0); talk(5.0); play(120.0); engine.finish()
+        assertEquals(0, engine.totals().talks); assertTrue(talkFound().isEmpty())
+    }
+
+    @Test fun `sleep talking can be switched off`() {
+        val off = NightEngine(model, false) { _, _, _, _, _, _ -> error("nothing to keep") }
+        val room = { n: Int -> ShortArray(n * RATE) { ((rnd.nextDouble() - 0.5) * 9).toInt().toShort() } }
+        off.feed(room(1000)); off.feed(ShortArray(3 * RATE) { (900 * sin(2 * PI * 700 * it / RATE)).toInt().toShort() }); off.feed(room(400)); off.finish()
+        assertEquals(0, off.totals().talks)
     }
 
     @Test fun `turning over is not a pause, nor is snoring that ends`() {

@@ -5,6 +5,7 @@
 3. **What is it?** Google's YAMNet, trained on 521 kinds of sound, scores each window. Quiet windows are amplified first. A snoring score of 0.4 or more counts.
 4. **Is it snoring?** A single snore with no other within 15 seconds is taken for a noise. Snores up to 8 seconds apart are one stretch, and the time between them counts as snoring time.
 5. **Pauses.** 10 to 90 seconds without a snore, after at least four snores in the 40 seconds before, ended by another snore, and with no movement or audible breathing in between.
+6. **Sleep talking.** Speech scoring 0.5 or more in two windows in a row. Words up to 10 seconds apart are one episode. Left out: the first 15 minutes (you are still awake), the last 5 (you are getting up), and anything longer than a minute (people or a television). It can be switched off.
 
 **Score** = 100 × (0.5 × light + 1 × loud + 1.5 × very loud) / recorded time, at most 100. Light is under 50 dB, very loud from 60 dB.
 
@@ -19,9 +20,11 @@ With [ESC-50](https://github.com/karolpiczak/ESC-50), 2,000 labelled five-second
 
 Then a made 36-minute "night" from the same clips went through the whole app: 15 min of snoring, three pauses of 14, 18 and 22 s, and 60 other sounds (coughs, a cat, trains, a crying baby). Hark found 15.3 min, all three pauses (13, 18 and 21 s), and 13 s of false snoring.
 
+Sleep talking was tried the same way in another made night of 42 minutes: six sentences read by real people, 1.5 to 7 s long and 42 to 55 dB at the phone, among snoring and 42 other sounds. Hark kept all six and nothing else, and left out speech in the first and last minutes. These were clear voices. Mumbling, which is how most people talk in their sleep, has **not** been tested.
+
 The threshold was chosen on the same collection, so expect somewhat worse at home. There has been **no** comparison with a sleep laboratory.
 
 ## What it cannot do
 
 - Detect apnea. A [study of a snoring app](https://pmc.ncbi.nlm.nih.gov/articles/PMC8304057/) against a sleep recorder found that it measured heavy snoring well and could not detect obstructive events. Quiet breathing that the microphone does not catch looks exactly like a pause.
-- Tell two people apart. If the other one snores, that is counted too.
+- Tell two people apart. If the other one snores, that is counted too. The same goes for talking, a radio in the next room or a voice in the street.

@@ -36,10 +36,10 @@ object Reports {
     suspend fun shareCsv(ctx: Context, nights: List<Night>) = share(ctx, "hark.csv", "text/csv") { it.writeText(csv(nights)) }
 
     fun csv(nights: List<Night>): String = buildString {
-        append("day,recorded_min,snore_min,light_min,loud_min,very_loud_min,snore_pct,score,peak_db,pauses,longest_pause_s,coughs,feeling,factors,note\n")
+        append("day,recorded_min,snore_min,light_min,loud_min,very_loud_min,snore_pct,score,peak_db,pauses,longest_pause_s,coughs,talks,feeling,factors,note\n")
         nights.sortedBy { it.startMs }.forEach { n ->
             fun q(s: String) = "\"" + (if (s.firstOrNull() in listOf('=', '+', '-', '@')) "'" else "") + s.replace("\"", "\"\"") + "\""
-            append(listOf(n.day, n.recordedMs / 60_000, n.snoreMs / 60_000, n.lightMs / 60_000, n.loudMs / 60_000, n.veryLoudMs / 60_000, Math.round(n.share * 100), n.score, Math.round(n.peakDb), n.pauses, n.longestPauseMs / 1000, n.coughs, n.feeling ?: "", q(n.factorList.joinToString(" ")), q(n.note)).joinToString(","))
+            append(listOf(n.day, n.recordedMs / 60_000, n.snoreMs / 60_000, n.lightMs / 60_000, n.loudMs / 60_000, n.veryLoudMs / 60_000, Math.round(n.share * 100), n.score, Math.round(n.peakDb), n.pauses, n.longestPauseMs / 1000, n.coughs, n.talks, n.feeling ?: "", q(n.factorList.joinToString(" ")), q(n.note)).joinToString(","))
             append('\n')
         }
     }

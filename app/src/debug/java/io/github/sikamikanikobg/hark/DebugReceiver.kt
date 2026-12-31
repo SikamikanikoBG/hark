@@ -73,10 +73,11 @@ class DebugReceiver : BroadcastReceiver() {
             val light = ms(0f, 50f); val loud = ms(50f, 60f); val very = ms(60f, 200f); val rec = len * 60_000L
             val pauses = rows.filter { it.snoreDb > 57 && r.nextInt(9) == 0 }.take(7)
             app.db.nights().deleteMoments(id)
-            app.db.nights().put(Night(id, start, start + rec, zone.id, rec, 0, light, loud, very, Math.min(100.0, 100.0 * (light * .5 + loud + very * 1.5) / rec).toInt(), rows.maxOf { it.snoreDb }, 54f, 32f, pauses.size, if (pauses.isEmpty()) 0 else 24_000, r.nextInt(6), r.nextInt(3, 7), factors = listOfNotNull("alcohol".takeIf { alcohol }, "on_side".takeIf { side }, "late_meal".takeIf { r.nextInt(5) == 0 }).joinToString(","), feeling = if (d == 0) null else r.nextInt(2, 6), dirty = false))
+            app.db.nights().put(Night(id, start, start + rec, zone.id, rec, 0, light, loud, very, Math.min(100.0, 100.0 * (light * .5 + loud + very * 1.5) / rec).toInt(), rows.maxOf { it.snoreDb }, 54f, 32f, pauses.size, if (pauses.isEmpty()) 0 else 24_000, r.nextInt(6), if (d % 3 == 0) 2 else 0, if (d % 3 == 0) 7_000 else 0, r.nextInt(3, 7), factors = listOfNotNull("alcohol".takeIf { alcohol }, "on_side".takeIf { side }, "late_meal".takeIf { r.nextInt(5) == 0 }).joinToString(","), feeling = if (d == 0) null else r.nextInt(2, 6), dirty = false))
             app.db.nights().putMinutes(rows)
             fun wave(p: Boolean) = List(48) { if (p && it in 14..36) 0.04f else if (it % 8 < 4) r.nextDouble(.4, 1.0).toFloat() else .1f }.joinToString(",")
             pauses.forEach { app.db.nights().putMoment(Moment(nightId = id, kind = MomentKind.PAUSE, atMs = it.idx * 60_000L, durationMs = r.nextLong(10_000, 24_000), db = it.snoreDb, clipFromMs = 0, clip = "none", wave = wave(true))) }
+            if (d % 3 == 0) listOf(95, 262).forEach { app.db.nights().putMoment(Moment(nightId = id, kind = MomentKind.TALK, atMs = it * 60_000L, durationMs = r.nextLong(1_500, 6_000), db = 47f, clipFromMs = 0, clip = "none", wave = wave(false))) }
             rows.sortedByDescending { it.snoreDb }.distinctBy { it.idx / 15 }.take(9).forEach { app.db.nights().putMoment(Moment(nightId = id, kind = MomentKind.SNORE, atMs = it.idx * 60_000L, durationMs = 2_000, db = it.snoreDb, clipFromMs = 0, clip = "none", wave = wave(false))) }
         }
         Log.i("Hark", "SEEDED")

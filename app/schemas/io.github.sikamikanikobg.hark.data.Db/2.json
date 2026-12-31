@@ -1,0 +1,299 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "b249fd5545686519e4a92fbed0217f44",
+    "entities": [
+      {
+        "tableName": "Night",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `startMs` INTEGER NOT NULL, `endMs` INTEGER, `zone` TEXT NOT NULL, `recordedMs` INTEGER NOT NULL, `lostMs` INTEGER NOT NULL, `lightMs` INTEGER NOT NULL, `loudMs` INTEGER NOT NULL, `veryLoudMs` INTEGER NOT NULL, `score` INTEGER NOT NULL, `peakDb` REAL NOT NULL, `avgSnoreDb` REAL NOT NULL, `noiseDb` REAL NOT NULL, `pauses` INTEGER NOT NULL, `longestPauseMs` INTEGER NOT NULL, `coughs` INTEGER NOT NULL, `talks` INTEGER NOT NULL DEFAULT 0, `talkMs` INTEGER NOT NULL DEFAULT 0, `batteryUsed` INTEGER, `cutOff` INTEGER NOT NULL, `factors` TEXT NOT NULL, `feeling` INTEGER, `note` TEXT NOT NULL, `dirty` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startMs",
+            "columnName": "startMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endMs",
+            "columnName": "endMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "zone",
+            "columnName": "zone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedMs",
+            "columnName": "recordedMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lostMs",
+            "columnName": "lostMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lightMs",
+            "columnName": "lightMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "loudMs",
+            "columnName": "loudMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "veryLoudMs",
+            "columnName": "veryLoudMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "score",
+            "columnName": "score",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "peakDb",
+            "columnName": "peakDb",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "avgSnoreDb",
+            "columnName": "avgSnoreDb",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noiseDb",
+            "columnName": "noiseDb",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pauses",
+            "columnName": "pauses",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longestPauseMs",
+            "columnName": "longestPauseMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coughs",
+            "columnName": "coughs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "talks",
+            "columnName": "talks",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "talkMs",
+            "columnName": "talkMs",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "batteryUsed",
+            "columnName": "batteryUsed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cutOff",
+            "columnName": "cutOff",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "factors",
+            "columnName": "factors",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "feeling",
+            "columnName": "feeling",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dirty",
+            "columnName": "dirty",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "MinuteRow",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`nightId` TEXT NOT NULL, `idx` INTEGER NOT NULL, `noiseDb` REAL NOT NULL, `peakDb` REAL NOT NULL, `snoreMs` INTEGER NOT NULL, `snoreDb` REAL NOT NULL, PRIMARY KEY(`nightId`, `idx`))",
+        "fields": [
+          {
+            "fieldPath": "nightId",
+            "columnName": "nightId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idx",
+            "columnName": "idx",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noiseDb",
+            "columnName": "noiseDb",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "peakDb",
+            "columnName": "peakDb",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoreMs",
+            "columnName": "snoreMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoreDb",
+            "columnName": "snoreDb",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "nightId",
+            "idx"
+          ]
+        }
+      },
+      {
+        "tableName": "Moment",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nightId` TEXT NOT NULL, `kind` TEXT NOT NULL, `atMs` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `db` REAL NOT NULL, `clipFromMs` INTEGER NOT NULL, `clip` TEXT, `wave` TEXT NOT NULL, `starred` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightId",
+            "columnName": "nightId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "atMs",
+            "columnName": "atMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "durationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "db",
+            "columnName": "db",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clipFromMs",
+            "columnName": "clipFromMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clip",
+            "columnName": "clip",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "wave",
+            "columnName": "wave",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "starred",
+            "columnName": "starred",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_Moment_nightId",
+            "unique": false,
+            "columnNames": [
+              "nightId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_Moment_nightId` ON `${TABLE_NAME}` (`nightId`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b249fd5545686519e4a92fbed0217f44')"
+    ]
+  }
+}

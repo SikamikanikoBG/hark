@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +55,8 @@ import kotlin.math.max
 private const val LOW_DB = 32f
 private const val HIGH_DB = 78f
 
+private fun of(kind: MomentKind) = if (kind == MomentKind.TALK) H.talk else H.pause
+
 private fun DrawScope.column(x: Float, w: Float, base: Float, h: Float, color: Color) {
     val r = CornerRadius(minOf(4.dp.toPx(), w / 2, h))
     drawPath(Path().apply { addRoundRect(RoundRect(Rect(x, base - h, x + w, base), topLeft = r, topRight = r)) }, color)
@@ -69,7 +72,8 @@ private class Bar(val from: Int, val to: Int, val snoreMs: Long, val db: Float)
 fun Skyline(night: Night, minutes: List<MinuteRow>, moments: List<Moment>, modifier: Modifier = Modifier, scrub: Boolean = true) {
     var touch by remember(night.id) { mutableStateOf<Float?>(null) }
     val measurer = rememberTextMeasurer()
-    val pauses = remember(moments) { moments.filter { it.kind == MomentKind.PAUSE } }
+    // Marked under the ground line: silent pauses and sleep talking.
+    val marks = remember(moments) { moments.filter { it.kind != MomentKind.SNORE } }
     val total = max(1, minutes.size)
     val says = stringResource(R.string.snoring) + ": " + hm(night.snoreMs)
     Column(modifier) {
@@ -85,10 +89,10 @@ fun Skyline(night: Night, minutes: List<MinuteRow>, moments: List<Moment>, modif
                     Spacer(Modifier.size(12.dp))
                     if (db > 0) { Box(Modifier.size(8.dp).background(H.of(db), CircleShape)); Spacer(Modifier.size(6.dp)) }
                     Text(if (db > 0) "${stringResource(R.string.snoring)} ${Math.round(db)} dB" else stringResource(R.string.quiet), style = T.label.copy(color = H.ink2))
-                    pauses.find { it.atMs / 60_000 in a until a + per }?.let {
+                    marks.find { it.atMs / 60_000 in a until a + per }?.let {
                         Spacer(Modifier.size(12.dp))
-                        Box(Modifier.size(8.dp).background(H.pause, CircleShape)); Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.pause) + " " + stringResource(R.string.sec, it.durationMs / 1000), style = T.label.copy(color = H.ink2))
+                        Box(Modifier.size(8.dp).background(of(it.kind), CircleShape)); Spacer(Modifier.size(6.dp))
+                        Text(stringResource(if (it.kind == MomentKind.TALK) R.string.talk_short else R.string.pause) + " " + stringResource(R.string.sec, it.durationMs / 1000), style = T.label.copy(color = H.ink2))
                     }
                 }
             }
@@ -126,10 +130,10 @@ fun Skyline(night: Night, minutes: List<MinuteRow>, moments: List<Moment>, modif
                 if (db > 0f) column(x, w, base, max(6.dp.toPx(), (base - 4.dp.toPx()) * ((db - LOW_DB) / (HIGH_DB - LOW_DB)).coerceIn(0f, 1f)), H.of(db))
                 else drawCircle(H.line, 1.2.dp.toPx(), Offset(x + w / 2, base - 1.5.dp.toPx()))
             }
-            pauses.forEach { p ->
+            marks.forEach { p ->
                 val x = (p.atMs / 60_000f / total * size.width).coerceIn(4.dp.toPx(), size.width - 4.dp.toPx())
                 drawCircle(H.card, 5.dp.toPx(), Offset(x, base + 8.dp.toPx()))
-                drawCircle(H.pause, 3.2.dp.toPx(), Offset(x, base + 8.dp.toPx()))
+                drawCircle(of(p.kind), 3.2.dp.toPx(), Offset(x, base + 8.dp.toPx()))
             }
             hours(night, total, measurer, size.height - axis + 3.dp.toPx())
             touch?.takeIf { scrub }?.let { drawLine(H.ink2, Offset(it * size.width, 0f), Offset(it * size.width, base), 1.dp.toPx()) }
@@ -156,12 +160,13 @@ private fun DrawScope.hours(night: Night, total: Int, measurer: TextMeasurer, y:
 }
 
 @Composable
-fun LoudnessLegend(pauses: Boolean) = Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+fun LoudnessLegend(pauses: Boolean, talks: Boolean) = FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     @Composable fun one(c: Color, name: Int) = Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(c, CircleShape)); Spacer(Modifier.size(5.dp)); Text(stringResource(name), style = T.small.copy(color = H.ink2), maxLines = 1)
     }
     one(H.light, R.string.light); one(H.loud, R.string.loud); one(H.veryLoud, R.string.very_loud)
     if (pauses) one(H.pause, R.string.pause)
+    if (talks) one(H.talk, R.string.talk)
 }
 
 /** One column a night, the score 0..100. Nights not recorded stay empty. */

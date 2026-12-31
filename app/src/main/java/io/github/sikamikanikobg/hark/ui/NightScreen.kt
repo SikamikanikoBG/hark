@@ -132,13 +132,20 @@ fun NightScreen(id: String, onBack: () -> Unit) {
             if (minutes.isNotEmpty()) Card {
                 Text(stringResource(R.string.timeline), style = T.head)
                 Skyline(n, minutes, moments, Modifier.padding(top = 4.dp))
-                LoudnessLegend(n.pauses > 0)
+                LoudnessLegend(n.pauses > 0, n.talks > 0)
             }
-            val (pauses, snores) = moments.partition { it.kind == MomentKind.PAUSE }
+            val pauses = moments.filter { it.kind == MomentKind.PAUSE }
+            val snores = moments.filter { it.kind == MomentKind.SNORE }
+            val talks = moments.filter { it.kind == MomentKind.TALK }
             if (pauses.isNotEmpty()) Card {
                 Text(stringResource(R.string.moments_pauses), style = T.head)
                 Text(stringResource(R.string.pauses_note), style = T.label.copy(color = H.ink2), modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
                 Clips(n, pauses.sortedByDescending { it.durationMs }, player)
+            }
+            if (talks.isNotEmpty()) Card {
+                Text(stringResource(R.string.talk), style = T.head)
+                Text(stringResource(R.string.talk_note), style = T.label.copy(color = H.ink2), modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
+                Clips(n, talks, player)
             }
             Card {
                 Text(stringResource(R.string.moments), style = T.head)
@@ -201,11 +208,11 @@ private fun Clips(n: Night, moments: List<Moment>, player: Player) {
             else Spacer(Modifier.size(48.dp))
             Column(Modifier.width(74.dp).padding(start = 12.dp)) {
                 Text(n.at(m.atMs), style = T.label, maxLines = 1)
-                Text(if (m.kind == MomentKind.PAUSE) stringResource(R.string.sec, m.durationMs / 1000) else "${Math.round(m.db)} dB", style = T.small.copy(color = H.ink2))
+                Text(if (m.kind != MomentKind.SNORE) stringResource(R.string.sec, Math.round(m.durationMs / 1000f)) else "${Math.round(m.db)} dB", style = T.small.copy(color = H.ink2))
             }
             if (m.clip != null) {
                 val wave = remember(m.wave) { m.wave.split(',').mapNotNull { it.toFloatOrNull() } }
-                Wave(wave, if (on) player.progress else 0f, if (m.kind == MomentKind.PAUSE) H.pause else H.of(m.db), Modifier.weight(1f))
+                Wave(wave, if (on) player.progress else 0f, when (m.kind) { MomentKind.PAUSE -> H.pause; MomentKind.TALK -> H.talk; MomentKind.SNORE -> H.of(m.db) }, Modifier.weight(1f))
                 Tap(if (m.starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, stringResource(R.string.keep), tint = if (m.starred) H.lamp else H.ink3) { app.scope.launch { app.db.nights().update(m.copy(starred = !m.starred)) } }
             } else Text(stringResource(R.string.clip_gone), style = T.small.copy(color = H.ink3), modifier = Modifier.weight(1f))
         }

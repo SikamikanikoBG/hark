@@ -18,6 +18,7 @@ A snoring journal for Android. Start it when you go to bed; in the morning you s
 - **The night as a skyline.** Snoring by minute and loudness, and a 0-100 score to compare nights.
 - **Clips.** The loudest moment of each quarter hour, kept 30 or 90 days or for good.
 - **Silent pauses.** Silences of 10-90 seconds that break steady snoring, each with its sound from before to after, to listen to and to show a doctor.
+- **Sleep talking.** Short speech in the night is kept apart from the snoring, to listen to in the morning. It can be switched off.
 - **What makes a difference.** Mark the evening (alcohol, blocked nose, sleeping on your side, nasal strip and so on). With enough nights on both sides, Hark shows the difference.
 - **For the doctor.** A PDF with the last 30 nights; a CSV with all of them.
 - **Your own server.** After each night the numbers can go to an address of yours as JSON: [docs/API.md](docs/API.md).
@@ -33,7 +34,7 @@ Hark is **not a medical device** and does not detect sleep apnea. A phone hears 
 
 ## Privacy
 
-Sound is worked out on the phone and only short snoring and pause clips are kept, in the app's private storage. The network is used for two things: looking for a new version on GitHub, and sending numbers to your server if you set one up.
+Sound is worked out on the phone and only short clips of snoring, pauses and sleep talking are kept, in the app's private storage. The network is used for two things: looking for a new version on GitHub, and sending numbers to your server if you set one up.
 
 ## Build
 

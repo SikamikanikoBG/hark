@@ -73,6 +73,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Segments(listOf(30 to stringResource(R.string.keep_days, 30), 90 to stringResource(R.string.keep_days, 90), 0 to stringResource(R.string.keep_ever)), s.keepClips) { v -> app.prefs.set { it.copy(keepClips = v) } }
             }
             Card {
+                Text(stringResource(R.string.talk), style = T.head)
+                Text(stringResource(R.string.set_talk_text), style = T.label.copy(color = H.ink2), modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                Segments(listOf(true to stringResource(R.string.set_talk_on), false to stringResource(R.string.set_talk_off)), s.talk) { v -> app.prefs.set { it.copy(talk = v) } }
+            }
+            Card {
                 Text(stringResource(R.string.set_server), style = T.head)
                 Text(stringResource(R.string.set_server_text), style = T.label.copy(color = H.ink2), modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                 var url by remember(s.serverUrl) { mutableStateOf(s.serverUrl) }

@@ -33,6 +33,7 @@ object H {
     val loud = Color(0xFFD98A2B)
     val veryLoud = Color(0xFFFFD28F)
     val pause = Color(0xFFFF7A66)
+    val talk = Color(0xFFB7C77A)
     val good = Color(0xFF8FBF7F)
 
     fun of(db: Float) = when (Loudness.of(db)) { Loudness.LIGHT -> light; Loudness.LOUD -> loud; Loudness.VERY_LOUD -> veryLoud }

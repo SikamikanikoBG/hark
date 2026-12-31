@@ -26,7 +26,7 @@ class YamNet(ctx: Context) : SoundModel, AutoCloseable {
         net.run(input, output)
         runs++
         val o = output[0]
-        return Scores(snore = o[38], breath = max(o[36], o[37]), gasp = max(o[39], o[41]), cough = max(o[42], o[43]))
+        return Scores(snore = o[38], breath = max(o[36], o[37]), gasp = max(o[39], o[41]), cough = max(o[42], o[43]), talk = maxOf(o[0], o[1], o[2], maxOf(o[3], o[12])))
     }
 
     override fun close() = net.close()

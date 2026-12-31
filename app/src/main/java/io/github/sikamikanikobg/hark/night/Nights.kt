@@ -60,7 +60,7 @@ class NightRun(private val app: App, model: SoundModel, startMs: Long = System.c
     private val dao = app.db.nights()
     var night = Night(UUID.randomUUID().toString(), startMs, zone = ZoneId.systemDefault().id, factors = app.prefs.now.tonight.joinToString(","))
         private set
-    val engine = NightEngine(model, this)
+    val engine = NightEngine(model, app.prefs.now.talk, this)
     private var savedMinutes = 0
     private var savedAt = 0L
 

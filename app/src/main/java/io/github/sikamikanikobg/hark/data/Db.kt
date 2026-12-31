@@ -1,6 +1,7 @@
 package io.github.sikamikanikobg.hark.data
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -12,6 +13,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.sikamikanikobg.hark.audio.MomentKind
 import io.github.sikamikanikobg.hark.audio.Totals
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +41,9 @@ data class Night(
     val pauses: Int = 0,
     val longestPauseMs: Long = 0,
     val coughs: Int = 0,
+    /** Talking in sleep: how many times, and how long the words lasted. */
+    @ColumnInfo(defaultValue = "0") val talks: Int = 0,
+    @ColumnInfo(defaultValue = "0") val talkMs: Long = 0,
     /** Percent of battery used, or null on the charger. */
     val batteryUsed: Int? = null,
     /** The recording was cut off (the phone died, Android closed the app). */
@@ -60,6 +66,7 @@ data class Night(
         recordedMs = t.recordedMs, lostMs = t.lostMs, lightMs = t.lightMs, loudMs = t.loudMs, veryLoudMs = t.veryLoudMs,
         score = t.score, peakDb = t.peakDb, avgSnoreDb = t.avgSnoreDb, noiseDb = t.noiseDb,
         pauses = t.pauses, longestPauseMs = t.longestPauseMs, coughs = t.coughs,
+        talks = t.talks, talkMs = t.talkMs,
     )
 }
 
@@ -110,8 +117,17 @@ interface NightDao {
     @Query("DELETE FROM Moment WHERE nightId = :id") suspend fun deleteMoments(id: String)
 }
 
-@Database(entities = [Night::class, MinuteRow::class, Moment::class], version = 1)
+@Database(entities = [Night::class, MinuteRow::class, Moment::class], version = 2)
 abstract class Db : RoomDatabase() {
     abstract fun nights(): NightDao
-    companion object { fun open(ctx: Context) = Room.databaseBuilder(ctx, Db::class.java, "hark.db").build() }
+    companion object { fun open(ctx: Context) = Room.databaseBuilder(ctx, Db::class.java, "hark.db").addMigrations(TALK).build()
+
+        /** 1.1.0 */
+        private val TALK = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Night ADD COLUMN talks INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE Night ADD COLUMN talkMs INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+    }
 }

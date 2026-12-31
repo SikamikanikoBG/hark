@@ -19,7 +19,7 @@ const val HOP_MS = HOP * 1000L / RATE // 487 ms
  */
 const val FULL_SCALE_DB = 112.35f
 
-class Scores(val snore: Float, val breath: Float, val gasp: Float, val cough: Float)
+class Scores(val snore: Float, val breath: Float, val gasp: Float, val cough: Float, val talk: Float = 0f)
 
 fun interface SoundModel {
     /** [window] holds [WINDOW] samples in -1..1. */
@@ -37,6 +37,7 @@ data class Totals(
     val lightMs: Long = 0, val loudMs: Long = 0, val veryLoudMs: Long = 0,
     val peakDb: Float = 0f, val avgSnoreDb: Float = 0f, val noiseDb: Float = 0f,
     val pauses: Int = 0, val longestPauseMs: Long = 0, val coughs: Int = 0,
+    val talks: Int = 0, val talkMs: Long = 0,
 ) {
     val snoreMs get() = lightMs + loudMs + veryLoudMs
     val snoreShare get() = if (recordedMs <= 0) 0f else min(1f, snoreMs.toFloat() / recordedMs)
@@ -45,7 +46,7 @@ data class Totals(
         min(100f, 100f * (0.5f * lightMs + 1.0f * loudMs + 1.5f * veryLoudMs) / recordedMs).let { Math.round(it) }
 }
 
-enum class MomentKind { SNORE, PAUSE }
+enum class MomentKind { SNORE, PAUSE, TALK }
 
 fun interface NightSink {
     fun moment(kind: MomentKind, atMs: Long, durationMs: Long, db: Float, clipFromMs: Long, pcm: ShortArray)
@@ -58,7 +59,7 @@ fun interface NightSink {
  * Battery: the model runs only on a window that stands out from the room. A quiet room costs a sum
  * of squares per half second.
  */
-class NightEngine(private val model: SoundModel, private val sink: NightSink) {
+class NightEngine(private val model: SoundModel, private val hearTalk: Boolean = true, private val sink: NightSink) {
     companion object {
         const val GATE_DB = 4f
         const val SNORE_AT = 0.4f
@@ -74,6 +75,14 @@ class NightEngine(private val model: SoundModel, private val sink: NightSink) {
         const val PAUSE_MAX_MS = 90_000L
         const val BLOCK_MS = 15 * 60_000L
         const val MAX_PAUSE_CLIPS = 40
+        const val TALK_AT = 0.5f
+        /** Words closer than this are one episode; a longer episode is people or a television. */
+        const val TALK_GAP_MS = 10_000L
+        const val TALK_MAX_MS = 60_000L
+        /** Nobody talks in their sleep before they fall asleep, nor in the minutes before they get up. */
+        const val AWAKE_FIRST_MS = 15 * 60_000L
+        const val AWAKE_LAST_MS = 5 * 60_000L
+        const val MAX_TALK_CLIPS = 40
         private const val RING = RATE * 120
         private const val FLOOR_HOPS = 120
     }
@@ -109,6 +118,11 @@ class NightEngine(private val model: SoundModel, private val sink: NightSink) {
     private var pauses = 0; private var longestPause = 0L
     private var coughs = 0; private var lastCough = -10_000L
 
+    private class Talk(val start: Long, var end: Long, var peak: Float, var spokenMs: Long)
+    private var talk: Talk? = null
+    private val heardTalk = ArrayDeque<Triple<Clip, Long, ShortArray>>() // until it is sure that he slept on
+    private var talks = 0; private var talkMs = 0L
+
     private class Clip(val kind: MomentKind, val at: Long, val duration: Long, val db: Float, val from: Long, val to: Long)
     private var wanted: Clip? = null
     private val wantedPauses = ArrayDeque<Clip>()
@@ -125,6 +139,7 @@ class NightEngine(private val model: SoundModel, private val sink: NightSink) {
         peakDb = peak, avgSnoreDb = if (dbN == 0) 0f else (dbSum / dbN).toFloat(),
         noiseDb = if (noiseN == 0) 0f else (noiseSum / noiseN).toFloat(),
         pauses = pauses, longestPauseMs = longestPause, coughs = coughs,
+        talks = talks, talkMs = talkMs,
     )
 
     fun feed(pcm: ShortArray, n: Int = pcm.size) {
@@ -148,6 +163,8 @@ class NightEngine(private val model: SoundModel, private val sink: NightSink) {
         wanted?.let { take(it) }; wanted = null
         while (wantedPauses.isNotEmpty()) emit(wantedPauses.removeFirst())
         flushBlock()
+        closeTalk()
+        settleTalk() // the last minutes are dropped: he was getting up
     }
 
     private fun ms(hop: Long) = hop * HOP * 1000L / RATE
@@ -210,8 +227,18 @@ class NightEngine(private val model: SoundModel, private val sink: NightSink) {
         }
         val snore = max(a.snore, b.snore)
         val cough = max(a.cough, b.cough)
-        val isSnore = !isLost && snore >= SNORE_AT && cough < snore && db > floor + GATE_DB - 1
+        val said = max(a.talk, b.talk)
+        val isSnore = !isLost && snore >= SNORE_AT && cough < snore && said < snore && db > floor + GATE_DB - 1
         snoringNow = isSnore || (last?.let { t - it.end < RHYTHM_MS } ?: false)
+
+        if (hearTalk) {
+            if (!isLost && said >= TALK_AT && said >= snore && db > floor + GATE_DB - 1) {
+                val open = talk
+                if (open == null) talk = Talk(t, t + HOP_MS, db, HOP_MS)
+                else { open.end = t + HOP_MS; open.peak = max(open.peak, db); open.spokenMs += HOP_MS }
+            } else if (talk?.let { t - it.end > TALK_GAP_MS } == true) closeTalk()
+            settleTalk()
+        }
 
         if (isSnore) {
             val open = breath
@@ -230,6 +257,23 @@ class NightEngine(private val model: SoundModel, private val sink: NightSink) {
         }
         if (max(a.breath, b.breath) >= BREATH_AT && db > floor + GATE_DB - 1) breathing++
         else if (db > floor + 10f) disturbed++
+    }
+
+    private fun closeTalk() {
+        val w = talk ?: return
+        talk = null
+        // One window alone is a sneeze or a sip; it marks two hops, so words have at least three.
+        if (w.spokenMs < 3 * HOP_MS || w.end - w.start > TALK_MAX_MS || w.start < AWAKE_FIRST_MS) return
+        val c = Clip(MomentKind.TALK, w.start, w.end - w.start, w.peak, max(0, w.start - 2_000), min(w.end + 2_000, w.start + 60_000))
+        heardTalk.addLast(Triple(c, w.spokenMs, if (talks + heardTalk.size < MAX_TALK_CLIPS) cut(c) else ShortArray(0)))
+    }
+
+    private fun settleTalk() {
+        while (heardTalk.isNotEmpty() && elapsedMs - (heardTalk.first().first.at + heardTalk.first().first.duration) >= AWAKE_LAST_MS) {
+            val (c, spoken, pcm) = heardTalk.removeFirst()
+            talks++; talkMs += spoken
+            sink.moment(c.kind, c.at, c.duration, c.db, c.from, pcm)
+        }
     }
 
     private fun startBreath(t: Long, db: Float) {

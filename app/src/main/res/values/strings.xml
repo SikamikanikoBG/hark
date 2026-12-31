@@ -77,6 +77,12 @@
     <string name="marks">That evening</string>
     <string name="cut_off">The recording was cut off before the morning.</string>
     <string name="lost_time">The microphone was taken for %1$s.</string>
+    <string name="talk">Sleep talking</string>
+    <string name="talk_short">Talking</string>
+    <string name="talk_note">Short speech in the night. The phone cannot tell whose voice it is, and it may be a radio or a sound from outside.</string>
+    <string name="set_talk_text">Keeps short clips of speech in the night, on this phone only. The first 15 minutes, the last 5 and long conversations are left out. Whoever else sleeps in the room may be heard too.</string>
+    <string name="set_talk_on">Keep</string>
+    <string name="set_talk_off">Off</string>
     <string name="coughs">Coughs: %1$d</string>
     <string name="delete_night">Delete this night</string>
     <string name="delete_sure">Delete the night and its recordings?</string>

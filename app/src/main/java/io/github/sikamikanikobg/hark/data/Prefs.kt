@@ -12,6 +12,8 @@ data class Settings(
     val reminder: Int = -1,
     /** Days a clip is kept; 0 = for good. */
     val keepClips: Int = 90,
+    /** Whether talking in sleep is kept. */
+    val talk: Boolean = true,
     val tonight: Set<String> = emptySet(),
     val lastSync: Long = 0,
     val syncError: String = "",
@@ -26,14 +28,14 @@ class Prefs(ctx: Context) {
     val now get() = state.value
 
     private fun read() = Settings(
-        p.getString("url", "")!!, p.getString("token", "")!!, p.getInt("reminder", -1), p.getInt("keep", 90),
+        p.getString("url", "")!!, p.getString("token", "")!!, p.getInt("reminder", -1), p.getInt("keep", 90), p.getBoolean("talk", true),
         p.getStringSet("tonight", emptySet())!!.toSet(), p.getLong("synced", 0), p.getString("syncError", "")!!, p.getInt("told", 0),
     )
 
     @Synchronized fun set(change: (Settings) -> Settings) {
         val s = change(state.value)
         p.edit {
-            putString("url", s.serverUrl); putString("token", s.serverToken); putInt("reminder", s.reminder); putInt("keep", s.keepClips)
+            putString("url", s.serverUrl); putString("token", s.serverToken); putInt("reminder", s.reminder); putInt("keep", s.keepClips); putBoolean("talk", s.talk)
             putStringSet("tonight", s.tonight); putLong("synced", s.lastSync); putString("syncError", s.syncError); putInt("told", s.updateTold)
         }
         state.value = s

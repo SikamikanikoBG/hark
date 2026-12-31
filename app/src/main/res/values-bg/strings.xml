@@ -77,6 +77,12 @@
     <string name="marks">Онази вечер</string>
     <string name="cut_off">Записът е прекъснал преди сутринта.</string>
     <string name="lost_time">Микрофонът е бил зает %1$s.</string>
+    <string name="talk">Бълнуване</string>
+    <string name="talk_short">Бълнуване</string>
+    <string name="talk_note">Кратка реч през нощта. Телефонът не различава чий е гласът, а може да е и радио или звук отвън.</string>
+    <string name="set_talk_text">Пази кратки откъси от реч през нощта, само на този телефон. Първите 15 минути, последните 5 и дългите разговори се пропускат. Може да се чуе и друг човек, който спи в стаята.</string>
+    <string name="set_talk_on">Пази</string>
+    <string name="set_talk_off">Изключено</string>
     <string name="coughs">Кашляне: %1$d</string>
     <string name="delete_night">Изтрий тази нощ</string>
     <string name="delete_sure">Да изтрия ли нощта и записите ѝ?</string>

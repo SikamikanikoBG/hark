@@ -33,7 +33,7 @@ data class NightJson(
     val recorded_s: Long, val lost_s: Long, val cut_off: Boolean,
     val snore_s: Long, val light_s: Long, val loud_s: Long, val very_loud_s: Long, val snore_pct: Double, val score: Int,
     val peak_db: Double, val avg_snore_db: Double, val noise_db: Double,
-    val pauses: Int, val longest_pause_s: Double, val coughs: Int,
+    val pauses: Int, val longest_pause_s: Double, val coughs: Int, val talks: Int, val talk_s: Double,
     val factors: List<String>, val feeling: Int?, val note: String, val battery_used_pct: Int?,
     val moments: List<MomentJson>, val minutes: MinutesJson,
 )
@@ -49,7 +49,7 @@ fun nightJson(n: Night, minutes: List<MinuteRow>, moments: List<Moment>): NightJ
         1, "hark/${BuildConfig.VERSION_NAME}", n.id, n.day.toString(), iso(n.startMs), iso(n.endMs ?: n.startMs), n.zone,
         n.recordedMs / 1000, n.lostMs / 1000, n.cutOff,
         n.snoreMs / 1000, n.lightMs / 1000, n.loudMs / 1000, n.veryLoudMs / 1000, r1(n.share * 100), n.score,
-        r1(n.peakDb), r1(n.avgSnoreDb), r1(n.noiseDb), n.pauses, r1(n.longestPauseMs / 1000.0), n.coughs,
+        r1(n.peakDb), r1(n.avgSnoreDb), r1(n.noiseDb), n.pauses, r1(n.longestPauseMs / 1000.0), n.coughs, n.talks, r1(n.talkMs / 1000.0),
         n.factorList, n.feeling, n.note, n.batteryUsed,
         moments.map { MomentJson(it.kind.name.lowercase(), iso(n.startMs + it.atMs), r1(it.durationMs / 1000.0), r1(it.db)) },
         MinutesJson(minutes.map { (it.snoreMs / 1000).toInt() }, minutes.map { Math.round(it.peakDb) }, minutes.map { Math.round(it.noiseDb) }),
