@@ -96,6 +96,31 @@ class EngineTest {
         assertEquals(0, engine.totals().pauses)
     }
 
+    @Test fun `snores the model misses are not a pause`() {
+        play(60.0); snore(10, 55f); play(2.0); repeat(4) { play(1.5, 50f, 1500.0); play(2.5) }; snore(10, 55f); engine.finish()
+        assertEquals(0, engine.totals().pauses)
+    }
+
+    @Test fun `a pause ends with the first sound, even one that is not known for a snore`() {
+        play(60.0); snore(10, 55f); play(18.0); play(1.5, 60f, 1500.0); play(1.0); snore(10, 55f); engine.finish()
+        assertEquals(1, engine.totals().pauses)
+        assertEquals(20.5, engine.totals().longestPauseMs / 1000.0, 1.5)
+    }
+
+    @Test fun `a word at the start of every snore is a snore`() {
+        play(1200.0); repeat(20) { play(0.45, 52f, 700.0); play(1.0, 55f); play(2.5) }; play(600.0); engine.finish()
+        assertEquals(0, engine.totals().talks)
+    }
+
+    @Test fun `a kept clip is judged again`() {
+        fun sound(s: Double, db: Float, hz: Double = 100.0) = ShortArray((s * RATE).toInt()) { (amp(db) * 1.414 * sin(2 * PI * hz * it / RATE) + amp(32f) * (rnd.nextDouble() * 2 - 1) * 1.7).toInt().toShort() }
+        val rhythm = List(5) { sound(1.5, 55f) + sound(2.5, 10f) }.reduce { a, b -> a + b }
+        assertEquals(null, judgeAgain(MomentKind.PAUSE, rhythm + rhythm, model))
+        assertEquals(18.0, judgeAgain(MomentKind.PAUSE, rhythm + sound(15.5, 10f) + rhythm, model)!!.let { it.last - it.first } / 1000.0, 1.0)
+        assertEquals(null, judgeAgain(MomentKind.TALK, rhythm, model))
+        assertTrue(judgeAgain(MomentKind.TALK, sound(2.0, 10f) + sound(3.0, 50f, 700.0) + sound(2.0, 10f), model) != null)
+    }
+
     @Test fun `time without a microphone is lost time, not quiet time`() {
         play(60.0); engine.gap(120_000); play(60.0); engine.finish()
         val t = engine.totals()

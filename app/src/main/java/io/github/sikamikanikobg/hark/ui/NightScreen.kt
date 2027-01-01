@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -198,6 +199,7 @@ private fun NoteField(n: Night, edit: ((Night) -> Night) -> Unit) {
 private fun Clips(n: Night, moments: List<Moment>, player: Player) {
     val app = LocalContext.current.hark
     var all by remember { mutableStateOf(false) }
+    var heard by remember { mutableStateOf<Long?>(null) }
     (if (all) moments else moments.take(5)).forEach { m ->
         val on = player.playing == m.id
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).defaultMinSize(minHeight = 56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -215,6 +217,11 @@ private fun Clips(n: Night, moments: List<Moment>, player: Player) {
                 Wave(wave, if (on) player.progress else 0f, when (m.kind) { MomentKind.PAUSE -> H.pause; MomentKind.TALK -> H.talk; MomentKind.SNORE -> H.of(m.db) }, Modifier.weight(1f))
                 Tap(if (m.starred) Icons.Rounded.Star else Icons.Rounded.StarBorder, stringResource(R.string.keep), tint = if (m.starred) H.lamp else H.ink3) { app.scope.launch { app.db.nights().update(m.copy(starred = !m.starred)) } }
             } else Text(stringResource(R.string.clip_gone), style = T.small.copy(color = H.ink3), modifier = Modifier.weight(1f))
+        }
+        // Once he has listened to it he knows better than the phone.
+        if (m.kind != MomentKind.SNORE && (on || heard == m.id)) {
+            LaunchedEffect(m.id) { heard = m.id }
+            Quiet(stringResource(R.string.it_is_snoring)) { player.stop(); app.scope.launch { app.nights.itIsSnoring(m) } }
         }
     }
     if (moments.size > 5 && !all) Quiet("+${moments.size - 5}") { all = true }

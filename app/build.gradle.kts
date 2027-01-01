@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.sikamikanikobg.hark"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "FEED", "\"https://github.com/SikamikanikoBG/hark/releases/latest/download/\"")
     }

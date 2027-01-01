@@ -6,7 +6,9 @@ import io.github.sikamikanikobg.hark.audio.MomentKind
 import io.github.sikamikanikobg.hark.audio.NightEngine
 import io.github.sikamikanikobg.hark.audio.NightSink
 import io.github.sikamikanikobg.hark.audio.SoundModel
+import io.github.sikamikanikobg.hark.audio.YamNet
 import io.github.sikamikanikobg.hark.audio.envelope
+import io.github.sikamikanikobg.hark.audio.judgeAgain
 import io.github.sikamikanikobg.hark.data.MinuteRow
 import io.github.sikamikanikobg.hark.data.Moment
 import io.github.sikamikanikobg.hark.data.Night
@@ -45,6 +47,50 @@ class Nights(private val app: App) {
         val n = dao.get(id) ?: return
         dao.update(change(n).copy(dirty = true))
         SyncJob.now(app)
+    }
+
+    /** His word against the phone's: this pause or talk is snoring. */
+    suspend fun itIsSnoring(m: Moment) {
+        if (m.kind == MomentKind.SNORE) return
+        dao.update(m.copy(kind = MomentKind.SNORE))
+        edit(m.nightId) { n ->
+            if (m.kind == MomentKind.TALK) n.copy(talks = maxOf(0, n.talks - 1), talkMs = maxOf(0, n.talkMs - m.durationMs))
+            else n.copy(pauses = maxOf(0, n.pauses - 1))
+        }
+        longestPause(m.nightId)
+    }
+
+    private suspend fun longestPause(id: String) {
+        val longest = dao.momentsOf(id).filter { it.kind == MomentKind.PAUSE }.maxOfOrNull { it.durationMs } ?: 0
+        edit(id) { it.copy(longestPauseMs = longest) }
+    }
+
+    /**
+     * Until 1.1 snores the model did not know for snores passed for pauses and talk. The night's sound is not
+     * kept, its clips are: each is judged again, and what is snoring joins the snoring. Pauses past the fortieth
+     * had no clip and cannot be judged, so they are not counted any more.
+     */
+    suspend fun judgeOldNights() {
+        if (app.prefs.now.judged >= 1 || NightService.state.value != null) return
+        YamNet(app).use { net ->
+            for (n in dao.all()) {
+                val kept = dao.momentsOf(n.id).filter { it.kind != MomentKind.SNORE }
+                if (kept.isEmpty() || kept.any { it.clip == null }) continue
+                var pauses = 0; var talks = 0; var talkMs = 0L
+                for (m in kept) {
+                    // A clip that cannot be read stays as it was.
+                    val pcm = runCatching { Aac.read(File(clips, m.clip!!)) }.getOrNull()
+                    val at = if (pcm == null) 0L..m.durationMs else judgeAgain(m.kind, pcm, net)
+                    if (at == null) { dao.update(m.copy(kind = MomentKind.SNORE)); continue }
+                    val long = at.last - at.first
+                    if (pcm != null) dao.update(m.copy(atMs = m.clipFromMs + at.first, durationMs = long))
+                    if (m.kind == MomentKind.PAUSE) pauses++ else { talks++; talkMs += long }
+                }
+                edit(n.id) { it.copy(pauses = pauses, talks = talks, talkMs = talkMs) }
+                longestPause(n.id)
+            }
+        }
+        app.prefs.set { it.copy(judged = 1) }
     }
 
     suspend fun delete(n: Night) {

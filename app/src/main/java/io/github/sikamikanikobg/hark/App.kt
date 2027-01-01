@@ -33,6 +33,7 @@ class App : Application() {
         scope.launch {
             nights.recover()
             nights.cleanUp()
+            runCatching { nights.judgeOldNights() }.onFailure { android.util.Log.w("Hark", "old nights not judged", it) }
             if (db.nights().dirty().isNotEmpty()) SyncJob.now(this@App)
         }
     }

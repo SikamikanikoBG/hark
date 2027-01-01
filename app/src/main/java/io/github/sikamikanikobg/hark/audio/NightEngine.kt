@@ -63,7 +63,10 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
     companion object {
         const val GATE_DB = 4f
         const val SNORE_AT = 0.4f
-        const val BREATH_AT = 0.3f
+        /** Within a stretch of sure snores the model may be less sure of one. */
+        const val SNORE_MORE_AT = 0.15f
+        /** A pause is silent: anything this far above the room is somebody breathing, snoring or moving. */
+        const val QUIET_DB = 3f
         const val COUGH_AT = 0.5f
         /** Sounds are lifted towards this level before the model: it misses quiet snoring otherwise. */
         const val MODEL_LEVEL = 0.03f
@@ -76,6 +79,10 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
         const val BLOCK_MS = 15 * 60_000L
         const val MAX_PAUSE_CLIPS = 40
         const val TALK_AT = 0.5f
+        /** One window alone marks two hops, and the model at times takes the start of a snore for a word, never
+         *  for long nor with much confidence. Words hold for two windows in a row, and it is sure of one. */
+        const val WORDS_HOPS = 3
+        const val WORDS_SURE = 0.8f
         /** Words closer than this are one episode; a longer episode is people or a television. */
         const val TALK_GAP_MS = 10_000L
         const val TALK_MAX_MS = 60_000L
@@ -107,8 +114,8 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
     private var breath: Breath? = null
     private var last: Breath? = null
     private val starts = ArrayDeque<Long>()
-    private var disturbed = 0 // loud other sounds since the last snore
-    private var breathing = 0
+    private var soundEnd = 0L // where the last thing that could be heard ended, snore or not
+    private var silence: LongRange? = null // the last long silence, until the breath after it is known
 
     private var light = 0L; private var loud = 0L; private var veryLoud = 0L
     private var lost = 0L
@@ -119,6 +126,8 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
     private var coughs = 0; private var lastCough = -10_000L
 
     private class Talk(val start: Long, var end: Long, var peak: Float, var spokenMs: Long)
+    private class Words(val start: Long, var hops: Int = 0, var peak: Float = 0f, var sure: Float = 0f)
+    private var words: Words? = null
     private var talk: Talk? = null
     private val heardTalk = ArrayDeque<Triple<Clip, Long, ShortArray>>() // until it is sure that he slept on
     private var talks = 0; private var talkMs = 0L
@@ -163,7 +172,7 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
         wanted?.let { take(it) }; wanted = null
         while (wantedPauses.isNotEmpty()) emit(wantedPauses.removeFirst())
         flushBlock()
-        closeTalk()
+        endWords(); closeTalk()
         settleTalk() // the last minutes are dropped: he was getting up
     }
 
@@ -206,14 +215,8 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
 
     private fun loadWindow(): FloatArray {
         val from = ((hops - 2) * HOP)
-        var sum = 0.0; var top = 0f
-        for (i in 0 until WINDOW) {
-            val v = ring[((from + i) % RING).toInt()] / 32768f
-            window[i] = v; sum += v * v; top = max(top, abs(v))
-        }
-        val rms = sqrt(sum / WINDOW).toFloat()
-        val gain = min(min(MAX_GAIN, MODEL_LEVEL / max(rms, 1e-6f)), 0.99f / max(top, 1e-6f))
-        if (gain > 1f) for (i in 0 until WINDOW) window[i] *= gain
+        for (i in 0 until WINDOW) window[i] = ring[((from + i) % RING).toInt()] / 32768f
+        toModelLevel(window)
         return window
     }
 
@@ -228,18 +231,24 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
         val snore = max(a.snore, b.snore)
         val cough = max(a.cough, b.cough)
         val said = max(a.talk, b.talk)
-        val isSnore = !isLost && snore >= SNORE_AT && cough < snore && said < snore && db > floor + GATE_DB - 1
+        val sure = last?.let { it.counted && t - it.end < RHYTHM_MS } ?: false
+        val isSnore = !isLost && snore >= (if (sure) SNORE_MORE_AT else SNORE_AT) && cough < snore && said < snore && db > floor + GATE_DB - 1
         snoringNow = isSnore || (last?.let { t - it.end < RHYTHM_MS } ?: false)
 
         if (hearTalk) {
             if (!isLost && said >= TALK_AT && said >= snore && db > floor + GATE_DB - 1) {
-                val open = talk
-                if (open == null) talk = Talk(t, t + HOP_MS, db, HOP_MS)
-                else { open.end = t + HOP_MS; open.peak = max(open.peak, db); open.spokenMs += HOP_MS }
-            } else if (talk?.let { t - it.end > TALK_GAP_MS } == true) closeTalk()
+                val w = words ?: Words(t).also { words = it }
+                w.hops++; w.peak = max(w.peak, db); w.sure = max(w.sure, said)
+            } else endWords()
+            if (words == null && talk?.let { t - it.end > TALK_GAP_MS } == true) closeTalk()
             settleTalk()
         }
 
+        if (isLost) { soundEnd = t + HOP_MS; silence = null }
+        else if (db > floor + QUIET_DB) {
+            if (t - soundEnd in PAUSE_MIN_MS..PAUSE_MAX_MS) silence = soundEnd..t
+            soundEnd = t + HOP_MS
+        }
         if (isSnore) {
             val open = breath
             if (open != null && t - open.end <= HOP_MS + 50) {
@@ -250,20 +259,28 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
             }
             return
         }
-        if (isLost) { disturbed += 100; return }
+        if (isLost) return
         if (cough >= COUGH_AT && db > floor + GATE_DB) {
             if (t - lastCough > 2_000) coughs++
             lastCough = t
         }
-        if (max(a.breath, b.breath) >= BREATH_AT && db > floor + GATE_DB - 1) breathing++
-        else if (db > floor + 10f) disturbed++
+    }
+
+    private fun endWords() {
+        val w = words ?: return
+        words = null
+        if (w.hops < WORDS_HOPS || w.sure < WORDS_SURE) return
+        val end = w.start + w.hops * HOP_MS
+        if (talk?.let { w.start - it.end > TALK_GAP_MS } == true) closeTalk()
+        val open = talk
+        if (open == null) talk = Talk(w.start, end, w.peak, w.hops * HOP_MS)
+        else { open.end = end; open.peak = max(open.peak, w.peak); open.spokenMs += w.hops * HOP_MS }
     }
 
     private fun closeTalk() {
         val w = talk ?: return
         talk = null
-        // One window alone is a sneeze or a sip; it marks two hops, so words have at least three.
-        if (w.spokenMs < 3 * HOP_MS || w.end - w.start > TALK_MAX_MS || w.start < AWAKE_FIRST_MS) return
+        if (w.end - w.start > TALK_MAX_MS || w.start < AWAKE_FIRST_MS) return
         val c = Clip(MomentKind.TALK, w.start, w.end - w.start, w.peak, max(0, w.start - 2_000), min(w.end + 2_000, w.start + 60_000))
         heardTalk.addLast(Triple(c, w.spokenMs, if (talks + heardTalk.size < MAX_TALK_CLIPS) cut(c) else ShortArray(0)))
     }
@@ -279,20 +296,22 @@ class NightEngine(private val model: SoundModel, private val hearTalk: Boolean =
     private fun startBreath(t: Long, db: Float) {
         val before = last
         val gap = if (before == null) Long.MAX_VALUE else t - before.end
-        if (before != null && gap in PAUSE_MIN_MS..PAUSE_MAX_MS && disturbed <= 2 && breathing <= 2) {
+        val quiet = silence
+        silence = null
+        // The breath that ends a pause often begins as a gasp the model does not know for a snore.
+        if (before != null && quiet != null && quiet.first - before.end in -HOP_MS..RHYTHM_MS && t - quiet.last <= RHYTHM_MS) {
             // A silence only means something when it breaks a steady rhythm.
             while (starts.isNotEmpty() && starts.first() < before.end - 40_000L) starts.removeFirst()
             if (starts.size >= 4 && before.counted) {
-                pauses++; longestPause = max(longestPause, gap)
+                pauses++; longestPause = max(longestPause, quiet.last - quiet.first)
                 if (pauses <= MAX_PAUSE_CLIPS) wantedPauses.addLast(
-                    Clip(MomentKind.PAUSE, before.end, gap, db, max(0, before.end - 8_000), t + 6_000),
+                    Clip(MomentKind.PAUSE, quiet.first, quiet.last - quiet.first, db, max(0, quiet.first - 8_000), quiet.last + 6_000),
                 )
             }
         }
         starts.addLast(t)
         if (starts.size > 40) starts.removeFirst()
         breath = Breath(t, t + HOP_MS, db, gap)
-        disturbed = 0; breathing = 0
     }
 
     private fun closeBreath() {
@@ -361,4 +380,43 @@ fun envelope(pcm: ShortArray, bars: Int = 48): List<Float> {
     }
     val lo = db.min(); val hi = max(db.max(), lo + 12f)
     return db.map { ((it - lo) / (hi - lo)).coerceIn(0f, 1f) }
+}
+
+/** A kept clip judged again by today's rules: where in it the silence or the words are, or null when there are none. */
+fun judgeAgain(kind: MomentKind, pcm: ShortArray, model: SoundModel): LongRange? {
+    val n = pcm.size / HOP
+    fun longest(ok: (Int) -> Boolean): IntRange? {
+        var best: IntRange? = null; var from = -1
+        for (h in 0..n) {
+            if (h < n && ok(h)) { if (from < 0) from = h }
+            else if (from >= 0) { if (best == null || h - from > best.last - best.first) best = from..h; from = -1 }
+        }
+        return best
+    }
+    fun ms(r: IntRange) = r.first * HOP_MS..r.last * HOP_MS
+    if (kind == MomentKind.PAUSE) {
+        // A clip is made louder when it is written, so its own quietest fifth stands for the room.
+        val db = FloatArray(n) { h -> var s = 0.0; for (i in h * HOP until (h + 1) * HOP) s += pcm[i].toDouble() * pcm[i]; (10 * log10(max(s / HOP, 1e-3))).toFloat() }
+        val floor = db.sortedArray().getOrNull(n / 5) ?: return null
+        return longest { db[it] <= floor + NightEngine.QUIET_DB }?.let(::ms)?.takeIf { it.last - it.first >= NightEngine.PAUSE_MIN_MS }
+    }
+    val said = FloatArray(n)
+    val w = FloatArray(WINDOW)
+    for (h in 0 until n - 1) {
+        for (i in 0 until WINDOW) w[i] = pcm[h * HOP + i] / 32768f
+        toModelLevel(w)
+        val s = model.score(w)
+        if (s.talk >= s.snore) { said[h] = max(said[h], s.talk); said[h + 1] = max(said[h + 1], s.talk) }
+    }
+    return longest { said[it] >= NightEngine.TALK_AT }
+        ?.takeIf { r -> r.last - r.first >= NightEngine.WORDS_HOPS && (r.first until r.last).any { said[it] >= NightEngine.WORDS_SURE } }?.let(::ms)
+}
+
+/** Quiet sounds are lifted before the model hears them. */
+internal fun toModelLevel(w: FloatArray) {
+    var sum = 0.0; var top = 0f
+    for (v in w) { sum += v * v; top = max(top, abs(v)) }
+    val rms = sqrt(sum / w.size).toFloat()
+    val gain = min(min(NightEngine.MAX_GAIN, NightEngine.MODEL_LEVEL / max(rms, 1e-6f)), 0.99f / max(top, 1e-6f))
+    if (gain > 1f) for (i in w.indices) w[i] *= gain
 }

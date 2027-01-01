@@ -77,6 +77,7 @@
     <string name="marks">Онази вечер</string>
     <string name="cut_off">Записът е прекъснал преди сутринта.</string>
     <string name="lost_time">Микрофонът е бил зает %1$s.</string>
+    <string name="it_is_snoring">Това е хъркане</string>
     <string name="talk">Бълнуване</string>
     <string name="talk_short">Бълнуване</string>
     <string name="talk_note">Кратка реч през нощта. Телефонът не различава чий е гласът, а може да е и радио или звук отвън.</string>
